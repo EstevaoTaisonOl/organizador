@@ -222,7 +222,7 @@ function onlineGuides() {
     ['Claude Code', () => steps([
       { title: 'Se já usava o local, remova', text: 'Os dois têm o mesmo nome. Pule se nunca conectou.', extra: snippet('Terminal', 'claude mcp remove --scope user organizador') },
       { title: 'Rode este comando', extra: snippet('Terminal', `claude mcp add --transport http --scope user organizador ${url}`) },
-      { title: 'Entre pelo /mcp', text: ['Numa conversa nova, use ', strong('/mcp'), ', entre com o GitHub e permita.'] },
+      { title: 'Entre e permita', text: ['O navegador abre: entre com o GitHub e clique em ', strong('Permitir'), '. Depois abra uma conversa nova.'], extra: snippet('Terminal', 'claude mcp login organizador') },
     ])],
   ];
 }
