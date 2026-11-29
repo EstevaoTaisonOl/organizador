@@ -7,3 +7,6 @@ dados/
 .wrangler/
 node_modules/
 .claude/
+
+.vercel
+.env*
