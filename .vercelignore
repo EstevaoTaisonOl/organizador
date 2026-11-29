@@ -1,0 +1,9 @@
+# Nunca enviar suas tarefas nem chaves para a Vercel.
+dados
+.claude
+.env
+.env.*
+.dev.vars
+.wrangler
+.vercel
+node_modules

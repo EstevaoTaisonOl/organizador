@@ -1,0 +1,9 @@
+# Suas tarefas e chaves nunca devem ir para o GitHub.
+dados/
+.dev.vars
+.env
+.env.*
+.vercel/
+.wrangler/
+node_modules/
+.claude/

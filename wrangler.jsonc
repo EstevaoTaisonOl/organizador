@@ -1,0 +1,15 @@
+// Configuração da publicação na Cloudflare. Veja o PUBLICAR.md.
+// As chaves secretas NÃO ficam aqui: são cadastradas com "wrangler secret put".
+{
+  "name": "organizador",
+  "main": "cloud/worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "organizador", "database_id": "COLE_AQUI_O_ID_DO_BANCO" }
+  ],
+  "vars": {
+    "ALLOWED_GITHUB": "COLE_AQUI_SEU_USUARIO_DO_GITHUB",
+    "FUSO": "America/Sao_Paulo"
+  }
+}
