@@ -13,6 +13,12 @@ cd "C:\Users\Estevao\Documents\Organizador"
 
 As telas da Vercel e do GitHub podem mudar um pouco; os nomes abaixo são os esperados.
 
+## Situação em 29/11/2026
+- **Já feito:** passos 1 e 3. O projeto `organizador` está ligado ao repositório `EstevaoTaisonOl/organizador`.
+- **Endereço de produção:** https://organizador-six-wine.vercel.app
+- **Publicar mudanças:** cada `git push` na branch `main` publica sozinho. Os comandos `vercel --prod` abaixo viram opcionais: no painel, **Deployments → Redeploy** faz o mesmo.
+- **Falta:** passos 2, 4, 5 e 6. Até lá, o site responde "O servidor não está configurado".
+
 ## 1. Conta e projeto na Vercel
 Crie a conta em https://vercel.com (pode entrar com o GitHub). Depois:
 
