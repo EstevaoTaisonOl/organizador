@@ -6,7 +6,11 @@ import { turso } from '../cloud/turso.mjs';
 let db = null;
 
 function environment() {
-  db ||= turso({ url: process.env.TURSO_DATABASE_URL, token: process.env.TURSO_AUTH_TOKEN });
+  // Ao ligar o banco, a Vercel pode colocar um prefixo nos nomes (o padrão dela é "STORAGE_").
+  db ||= turso({
+    url: process.env.TURSO_DATABASE_URL || process.env.STORAGE_TURSO_DATABASE_URL,
+    token: process.env.TURSO_AUTH_TOKEN || process.env.STORAGE_TURSO_AUTH_TOKEN,
+  });
   const { SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, ALLOWED_GITHUB, FUSO } = process.env;
   return {
     SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, ALLOWED_GITHUB, FUSO,

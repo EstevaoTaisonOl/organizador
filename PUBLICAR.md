@@ -43,7 +43,8 @@ Em **Settings → Environment Variables** do projeto, confira se apareceram exat
 - `TURSO_DATABASE_URL`
 - `TURSO_AUTH_TOKEN`
 
-Se vierem com um prefixo no nome, reconecte o banco sem prefixo. As tabelas são criadas sozinhas no primeiro acesso.
+Os mesmos nomes com o prefixo `STORAGE_` também funcionam. As tabelas são criadas sozinhas no primeiro acesso.
+Não copie nem cole esses valores em nenhum lugar: a Vercel já os entrega ao site.
 
 ## 3. Primeira publicação
 
