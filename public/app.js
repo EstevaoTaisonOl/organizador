@@ -805,6 +805,23 @@ function renderBoard(list) {
     section.dataset.column = c.key;
     return section;
   }));
+  // No celular aparece uma coluna por vez; as abas escolhem qual.
+  boardTab ||= doing.length ? 'fazendo' : 'a_fazer';
+  $('#columns').replaceChildren(...COLUMNS.map((c) => {
+    const tab = h('button', { type: 'button', onclick: () => { showColumn(c.key); board.scrollTop = 0; } },
+      h('b', {}, String(columnTasks(c.key, list).length)), c.key === 'feito' ? 'Feitas' : c.title);
+    tab.dataset.column = c.key;
+    return tab;
+  }));
+  showColumn(boardTab);
+}
+
+let boardTab = null;
+
+function showColumn(key) {
+  boardTab = key;
+  for (const s of board.children) s.classList.toggle('current', s.dataset.column === key);
+  for (const b of $('#columns').children) b.setAttribute('aria-pressed', String(b.dataset.column === key));
 }
 
 /* ---------- arrastar nas colunas ---------- */
@@ -1347,6 +1364,7 @@ function goTo(id) {
   const el = $(`.card[data-id="${id}"]`);
   if (!el) return;
   if (view === 'agora') {
+    showColumn(el.closest('section').dataset.column);
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   } else {
     const p = positions.get(id);
@@ -1446,8 +1464,54 @@ function startBox(e) {
   }, () => box.remove());
 }
 
+/* ---------- toque: um dedo move a tela, dois dão zoom, um toque abre o card ---------- */
+
+const fingers = new Map(); // pointerId -> posição na tela
+let tap = null; // { id, x, y }: continua valendo enquanto o dedo não anda
+
+// O centro dos dedos e a distância entre eles, dentro do mapa.
+function pinch() {
+  const r = viewport.getBoundingClientRect();
+  const [a, b = a] = [...fingers.values()];
+  return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top, d: Math.hypot(a.x - b.x, a.y - b.y) };
+}
+
+function startTouch(e) {
+  if (e.isPrimary) fingers.clear();
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const el = e.target.closest('.card');
+  tap = fingers.size === 1 && el && !e.target.closest('button, label, input')
+    ? { id: Number(el.dataset.id), x: e.clientX, y: e.clientY } : null;
+}
+
+function moveTouch(e) {
+  if (!fingers.has(e.pointerId)) return;
+  if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) return;
+  tap = null;
+  const before = pinch();
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const now = pinch();
+  camera.x += now.x - before.x;
+  camera.y += now.y - before.y;
+  if (before.d && now.d) zoom(now.d / before.d, now.x, now.y);
+  else applyCamera();
+}
+
+function endTouch(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  const t = tap && e.type === 'pointerup' && tasks.find((x) => x.id === tap.id);
+  tap = null;
+  // Espera o "click" do toque passar, para ele não cair no painel que vai abrir.
+  if (t) setTimeout(() => openDrawer(t), 50);
+}
+
+window.addEventListener('pointermove', moveTouch);
+window.addEventListener('pointerup', endTouch);
+window.addEventListener('pointercancel', endTouch);
+
 // Botão direito, botão do meio ou Espaço + arrastar movem a tela.
 viewport.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') return startTouch(e);
   const pan = e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown);
   if (!pan && (e.button !== 0 || e.target.closest('.card, .hit'))) return;
   e.preventDefault();
@@ -1607,6 +1671,7 @@ viewport.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 function startCard(e, t, el) {
+  if (e.pointerType === 'touch') return; // no toque, quem cuida é o mapa
   if (e.button !== 0 || spaceDown || e.target.closest('button, label, input')) return;
   e.preventDefault();
   if (e.target.classList.contains('port')) return startLink(t);
@@ -1961,6 +2026,14 @@ $('#import-file').onchange = async (e) => {
 };
 
 /* ---------- tema claro e escuro ---------- */
+
+// No celular, o "⋯" abre as opções que não cabem no topo.
+function showMore(open) {
+  $('header').classList.toggle('open', open);
+  $('#more').setAttribute('aria-expanded', String(open));
+}
+$('#more').addEventListener('click', () => showMore(!$('header').classList.contains('open')));
+document.addEventListener('click', (e) => { if (!e.target.closest('#more')) showMore(false); });
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
