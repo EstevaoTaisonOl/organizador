@@ -67,14 +67,17 @@ async function load(force) {
   const before = new Map(snapshot ? tasks.map((t) => [t.id, t]) : []);
   const finished = data.filter((t) => t.status === 'feito' && before.has(t.id) && before.get(t.id).status !== 'feito');
   const unlocked = data.filter((t) => t.status !== 'feito' && !t.bloqueada && before.get(t.id)?.bloqueada);
-  // Tarefas que o Claude acabou de pegar: o card chama atenção uma vez.
-  const picked = data.filter((t) => claudeWorking(t) && before.size && !(before.get(t.id) && claudeWorking(before.get(t.id))));
+  // Tarefas em que o Claude começou, perguntou ou terminou agora: o card chama atenção uma vez.
+  const changed = data.filter((t) => claudeState(t) && before.size && claudeState(t) !== (before.has(t.id) ? claudeState(before.get(t.id)) : null));
   snapshot = next;
   tasks = data;
   // Concluiu: primeiro a festa no card onde ele está; a tela se reorganiza depois.
   if (finished.length) celebrate(finished, unlocked);
   else if (!partyTimer) render();
-  for (const t of picked) $(`.card[data-id="${t.id}"]`)?.classList.add('claude-arrives');
+  for (const t of changed) $(`.card[data-id="${t.id}"]`)?.classList.add('claude-arrives');
+  // Quando ele para, avisa também fora do card, que pode não estar na tela.
+  const stopped = changed.find((t) => claudeState(t) !== 'trabalhando');
+  if (stopped) toast(`${CLAUDE_STATES[claudeState(stopped)].label}: ${fullName(stopped)}`);
   if (openId !== null) showDetails(openId);
   if (!fitted && view === 'mapa') fit();
 }
@@ -157,6 +160,36 @@ function claudeBanner() {
 }
 
 const connectDialog = $('#connect-dialog');
+
+// O que o Claude precisa saber para usar o organizador do jeito certo.
+const CLAUDE_PROMPT = `Salve as instruções abaixo no seu arquivo CLAUDE.md global (~/.claude/CLAUDE.md), sem apagar o que já existe nele, para valerem em todas as conversas. Se você não tiver acesso a arquivos, apenas siga nesta conversa.
+
+## Organizador de tarefas (MCP "organizador")
+
+Cadastro
+- Antes de cadastrar, use listar_tarefas para não duplicar. Sempre informe o projeto, com o mesmo nome que já existe.
+- Não invente prazos, passos nem dependências. Os cards das regras são criados sozinhos: não os cadastre.
+
+Quando eu pedir um trabalho para você fazer
+1. Ache a tarefa correspondente. Se não existir, cadastre.
+2. Antes de começar, mude para status "fazendo".
+3. Antes de me fazer uma pergunta ou pedir autorização e encerrar a resposta, envie estado_claude "pergunta" e escreva a pergunta, curta, em nota_claude.
+4. Quando eu responder e você voltar ao trabalho, envie estado_claude "trabalhando".
+5. Quando acabar o trabalho e o git push ainda não tiver sido feito, deixe em "fazendo", envie estado_claude "terminou" e diga em nota_claude o que falta.
+6. Antes de encerrar qualquer resposta, confira se o estado da tarefa corresponde à situação real. Ela não pode ficar como "trabalhando" se você parou.
+
+Quando conta como feita
+- Tarefa com código só vira "feito" depois que o git push der certo. Envie em "push" o hash do commit enviado.
+- Nunca invente um hash. Só faça commit ou push com a minha autorização.
+- Use sem_push "usuario_terminou" apenas se eu disser que terminei, e "sem_codigo" apenas se a tarefa não mexer em código.
+- Nunca conclua um teste ou registro que não foi feito.
+
+Se a ferramenta atualizar_tarefa não tiver o campo estado_claude, me avise: a conversa precisa ser reaberta ou o organizador precisa ser atualizado.`;
+
+const teach = () => h('section', { className: 'teach' },
+  h('h3', {}, 'Depois de conectar, ensine o seu Claude'),
+  h('p', {}, 'Copie e envie numa conversa nova. Assim ele mantém os cards atualizados do jeito certo.'),
+  snippet('Prompt para o Claude', CLAUDE_PROMPT));
 
 // Um trecho para copiar, com o nome de onde colar e o botão.
 function snippet(where, text) {
@@ -266,6 +299,7 @@ $('#connect').onclick = async () => {
     claudeBanner(),
     h('div', { className: 'connect-tabs', role: 'tablist' }, tabs),
     content,
+    teach(),
     happy,
     h('p', { className: 'footnote' }, online
       ? h('button', { type: 'button', className: 'quiet danger', onclick: disconnect }, 'Desconectar todos os Claudes')
@@ -574,7 +608,17 @@ function colorOf(name) {
 // Em listas, "Testar" sozinho não diz de quê: acrescenta a tarefa de origem.
 const fullName = (t) => (t.sobre ? `${t.titulo} (de “${t.sobre}”)` : t.titulo);
 const oneProject = () => (project && !project.startsWith('@') ? project : null);
-const claudeWorking = (t) => t.status === 'fazendo' && t.iniciadaPor === 'claude';
+// Em que pé o Claude está numa tarefa em andamento (null: a tarefa não é dele).
+const claudeState = (t) => (t.status === 'fazendo' && t.iniciadaPor === 'claude' ? t.claudeEstado || 'trabalhando' : null);
+const CLAUDE_STATES = {
+  trabalhando: { cls: 'claude-working', label: 'Claude está trabalhando' },
+  pergunta: { cls: 'claude-pergunta', label: 'Claude fez uma pergunta' },
+  terminou: { cls: 'claude-terminou', label: 'Terminou · falta git push' },
+};
+function claudeBadge(state, className) {
+  return h('span', { className, role: 'status' }, claudeMark(), CLAUDE_STATES[state].label,
+    state === 'trabalhando' ? h('span', { className: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')) : null);
+}
 const stateOf = (t) => (t.status === 'feito' ? 'feito' : t.bloqueada ? 'travada' : t.status);
 
 /* ---------- comemoração, dentro do próprio card ---------- */
@@ -689,7 +733,8 @@ function card(t, { size = 'medium', first = false } = {}) {
   const el = h('article', { className: `card ${state}${first ? ' first' : ''}`, tabIndex: 0, title: 'Clique para ver e editar' },
     first ? h('p', { className: 'label start' }, 'Comece por esta') : null,
     h('div', { className: 'head' },
-      bicho(t.id - 1, colorOf(t.projeto), state, size),
+      // Parado (perguntou ou terminou), o bichinho para de se esticar.
+      bicho(t.id - 1, colorOf(t.projeto), state === 'fazendo' && ['pergunta', 'terminou'].includes(claudeState(t)) ? 'a_fazer' : state, size),
       h('div', {},
         h('h4', {}, t.titulo),
         t.sobre ? h('p', { className: 'about-task', title: t.sobre }, h('span', {}, 'Tarefa: '), t.sobre) : null,
@@ -704,9 +749,11 @@ function card(t, { size = 'medium', first = false } = {}) {
 
   // Enquanto o Claude está numa tarefa, o card dele se destaca de longe. A etiqueta fica
   // por cima da borda: não muda o tamanho do card nem empurra os outros.
-  if (claudeWorking(t)) {
-    el.classList.add('claude-working');
-    el.append(h('span', { className: 'working-tag', role: 'status' }, claudeMark(), 'Claude está nesta', h('span', { className: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
+  const claudeNow = claudeState(t);
+  if (claudeNow) {
+    el.classList.add('claude-live', CLAUDE_STATES[claudeNow].cls);
+    el.append(claudeBadge(claudeNow, 'working-tag'));
+    if (t.claudeNota) el.append(h('p', { className: 'claude-note' }, t.claudeNota));
   }
 
   // Marca d'água em tudo que o Claude criou.
@@ -747,7 +794,7 @@ function card(t, { size = 'medium', first = false } = {}) {
     const day = localDay(t.concluidaEm) === today() ? 'hoje' : when.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     const time = when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     el.append(t.concluidaPor === 'claude'
-      ? h('p', { className: 'finished claude' }, claudeMark(), `Concluída pelo Claude ${day} às ${time}`)
+      ? h('p', { className: 'finished claude' }, claudeMark(), `Concluída pelo Claude ${day} às ${time}${t.push ? ` · push ${t.push.slice(0, 7)}` : ''}`)
       : h('p', { className: 'finished' }, `✓ Concluída ${day} às ${time}`));
   }
 
@@ -1888,11 +1935,13 @@ function showDetails(id) {
   hero.style.setProperty('--color', color);
 
   showPanel(
-    panelTop(claudeWorking(t) && !t.bloqueada
-      ? h('span', { className: 'pill claude' }, claudeMark(), 'Claude está nesta')
+    panelTop(claudeState(t) && !t.bloqueada
+      ? claudeBadge(claudeState(t), `pill claude ${CLAUDE_STATES[claudeState(t)].cls}`)
       : h('span', { className: `pill ${state}` }, label)),
     hero,
     t.descricao ? h('p', { className: 'about' }, t.descricao) : null,
+    claudeState(t) && t.claudeNota ? h('p', { className: 'waiting' }, h('b', {}, claudeState(t) === 'pergunta' ? 'Pergunta do Claude: ' : 'Do Claude: '), t.claudeNota) : null,
+    t.push ? h('p', { className: 'about' }, `Enviado com git push: ${t.push.slice(0, 7)}`) : null,
     t.aguardando && state !== 'feito' ? h('p', { className: 'waiting' }, h('b', {}, 'Aguardando '), t.aguardando) : null,
     section('Passos', t.passos.length ? `${done} de ${t.passos.length}` : null,
       t.passos.length ? bar : null,

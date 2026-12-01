@@ -69,7 +69,15 @@ Ao concluir (no site ou pelo Claude), a comemoração acontece no próprio card,
 Clique num card para ver a ficha da tarefa; **Editar tarefa** abre a edição.
 
 ## Marca do Claude
-Quando o Claude está numa tarefa, o card ganha borda laranja girando e a etiqueta "Claude está nesta".
+Enquanto o Claude trabalha numa tarefa, o card ganha borda laranja girando e a etiqueta "Claude está trabalhando".
+Quando ele para, a etiqueta muda e aparece um aviso: azul em "Claude fez uma pergunta" (com a pergunta no card)
+ou verde em "Terminou · falta git push". Quem informa é o próprio Claude pelo organizador; se a conversa
+for interrompida, o card pode continuar como "trabalhando". Vale em conversas abertas depois desta atualização.
+Na janela **Conectar Claude** há um prompt para copiar e ensinar o seu Claude a seguir essas regras.
+
+Pelo Claude, uma tarefa só vira **Feita** com o hash do commit enviado no `git push` (aparece no card).
+As exceções são quando você diz que terminou ou quando a tarefa não tem código. O organizador não consulta o Git:
+ele exige o hash, mas não confere se o push aconteceu. Pelo site, você conclui quando quiser.
 Cards criados pelo Claude têm uma marca d'água. O card também mostra quando foi ele quem iniciou ou concluiu,
 e a ficha tem o histórico. O Claude pode iniciar, pausar, concluir, reabrir, editar e excluir tarefas,
 além de gerenciar regras e seus projetos. O que foi criado antes dessa novidade não tem marca.
